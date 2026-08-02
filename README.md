@@ -3,17 +3,6 @@
 A property-listing app for iOS and Android. Expo + expo-router, Clerk for auth,
 Supabase (Postgres + RLS + Storage) for data, TanStack Query for the data layer.
 
-## Credits
-
-The initial scaffold came from JavaScript Mastery's *React Native Full Course
-2026* ([video](https://youtu.be/WSppuT4A09Y)), which built a version of this app
-under the name "Kribb". The database schema and the seed data below originate
-from that course.
-
-Everything in the list under **What changed** is work done on top of it.
-
-## What changed
-
 **Data layer** — replaced every `useEffect` + `useState` fetch with TanStack
 Query. Added a persisted cache (AsyncStorage) so public listings rehydrate warm
 on cold start, and cursor-style pagination via `useInfiniteQuery` in place of
