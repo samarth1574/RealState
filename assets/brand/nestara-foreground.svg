@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Android adaptive foreground: mark scaled into the inner 66% safe zone,
+       transparent background (the launcher composites it over the layer below). -->
+  <g transform="translate(512 512) scale(0.62) translate(-512 -512)">
+    <path d="M 268 470 L 512 268 L 756 470" fill="none" stroke="#FFFFFF"
+          stroke-width="76" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+    <rect x="286" y="518" width="78" height="272" rx="39" fill="#FFFFFF"/>
+    <rect x="660" y="518" width="78" height="272" rx="39" fill="#FFFFFF"/>
+    <path d="M 325 549 L 699 759" fill="none" stroke="#FFFFFF"
+          stroke-width="78" stroke-linecap="round"/>
+  </g>
+</svg>

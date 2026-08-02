@@ -1,9 +1,13 @@
+import { useTheme } from "@/lib/theme";
+import { useCurrentUser } from "@/hooks/queries/useCurrentUser";
+import { useCreateProperty } from "@/hooks/queries/usePropertyMutations";
 import { useSupabase } from "@/hooks/useSupabase";
+import { logAuthEvent } from "@/lib/authErrors";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { Redirect, useRouter } from "expo-router";
+import { memo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -25,8 +29,8 @@ const MIN_PRICE = 1;
 const MAX_PRICE = 999_999_999;
 
 const inputClass =
-  "bg-white border border-gray-200 rounded-2xl px-4 py-3 text-gray-800";
-const labelClass = "text-sm font-semibold text-gray-700 mb-1.5";
+  "bg-surface border border-line rounded-2xl px-4 py-3 text-content";
+const labelClass = "text-sm font-semibold text-content mb-1.5";
 const sectionClass = "mb-5";
 
 interface FormState {
@@ -63,16 +67,101 @@ const INITIAL_FORM: FormState = {
   localImages: [],
 };
 
+// ─── UI Helpers ──────────────────────────────────────────────
+// Defined at module scope, not inside the screen. As locals they were a brand
+// new component type on every keystroke, so React unmounted and remounted the
+// whole subtree each render — losing focus and thrashing native views.
+
+const Counter = memo(function Counter({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View className="flex-1">
+      <Text className={labelClass}>{label}</Text>
+      <View className="flex-row items-center bg-surface border border-line rounded-2xl overflow-hidden">
+        <TouchableOpacity
+          onPress={() => onChange(Math.max(1, value - 1))}
+          className="w-11 h-11 items-center justify-center"
+        >
+          <Ionicons name="remove" size={18} color={colors.content} />
+        </TouchableOpacity>
+        <Text className="flex-1 text-center text-content font-bold text-base">
+          {value}
+        </Text>
+        <TouchableOpacity
+          onPress={() => onChange(value + 1)}
+          className="w-11 h-11 items-center justify-center"
+        >
+          <Ionicons name="add" size={18} color={colors.content} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+});
+
+const Toggle = memo(function Toggle({
+  label,
+  value,
+  onChange,
+  description,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+  description?: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <TouchableOpacity
+      onPress={() => onChange(!value)}
+      className={`flex-row items-center justify-between p-4 rounded-2xl border ${
+        value ? "bg-brand-subtle border-brand" : "bg-surface border-line"
+      }`}
+    >
+      <View className="flex-1 mr-3">
+        <Text
+          className={`font-semibold ${
+            value ? "text-brand" : "text-content"
+          }`}
+        >
+          {label}
+        </Text>
+        {description && (
+          <Text className="text-xs text-content-muted mt-0.5">{description}</Text>
+        )}
+      </View>
+      <View
+        className={`w-6 h-6 rounded-full border-2 items-center justify-center ${
+          value ? "bg-brand border-brand" : "border-line"
+        }`}
+      >
+        {value && <Ionicons name="checkmark" size={14} color={colors.brandOn} />}
+      </View>
+    </TouchableOpacity>
+  );
+});
+
 export default function CreatePropertyScreen() {
+  const { colors } = useTheme();
   const router = useRouter();
   const authSupabase = useSupabase();
+  const { data: currentUser, isPending: isCheckingRole } = useCurrentUser();
+  const createProperty = useCreateProperty();
 
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
 
   // Loading states
-  const [submitting, setSubmitting] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
   const [detectingLocation, setDetectingLocation] = useState(false);
+
+  const submitting = createProperty.isPending;
 
   const updateForm = (fields: Partial<FormState>) =>
     setForm((prev) => ({ ...prev, ...fields }));
@@ -92,7 +181,11 @@ export default function CreatePropertyScreen() {
       mediaTypes: "images",
       allowsMultipleSelection: true,
       quality: 0.7,
-      base64: true,
+      // `base64: true` used to hold a base64 copy of all six images in JS
+      // memory for the entire duration of this handler, and `atob` then built a
+      // second binary string plus a Uint8Array on top of each — roughly four
+      // times the image size live at once. Reading the file URI streams
+      // straight to an ArrayBuffer instead, and nothing outlives the iteration.
       selectionLimit: 6,
     });
 
@@ -109,8 +202,8 @@ export default function CreatePropertyScreen() {
           .toString(36)
           .slice(2)}.jpg`;
 
-        const base64 = asset.base64!;
-        const buffer = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        const response = await fetch(asset.uri);
+        const buffer = await response.arrayBuffer();
 
         const { error } = await authSupabase.storage
           .from("property-images")
@@ -127,16 +220,22 @@ export default function CreatePropertyScreen() {
 
         uploadedUrls.push(urlData.publicUrl);
         previewUris.push(asset.uri);
-      } catch (err) {
-        console.error("Upload error:", err);
+      } catch {
+        // The Supabase storage error echoes the request, including the bearer
+        // token, so only a label is logged and only in development.
+        logAuthEvent("property image upload failed");
         Alert.alert("Upload Failed", "One or more images failed to upload.");
       }
     }
 
-    updateForm({
-      images: [...form.images, ...uploadedUrls],
-      localImages: [...form.localImages, ...previewUris],
-    });
+    // Functional update: `form` here is the value captured when this handler
+    // was created, so appending to it drops anything added while the upload was
+    // in flight.
+    setForm((prev) => ({
+      ...prev,
+      images: [...prev.images, ...uploadedUrls],
+      localImages: [...prev.localImages, ...previewUris],
+    }));
     setUploadingImages(false);
   };
 
@@ -168,7 +267,7 @@ export default function CreatePropertyScreen() {
         latitude: String(location.coords.latitude),
         longitude: String(location.coords.longitude),
       });
-    } catch (err) {
+    } catch {
       Alert.alert("Error", "Could not detect location. Enter manually.");
     } finally {
       setDetectingLocation(false);
@@ -199,119 +298,66 @@ export default function CreatePropertyScreen() {
     if (form.images.length === 0)
       return Alert.alert("Validation", "Please upload at least one image.");
 
-    setSubmitting(true);
-
-    const { error } = await authSupabase.from("properties").insert({
-      title: form.title.trim(),
-      description: form.description.trim(),
-      price: priceNum,
-      type: form.type,
-      bedrooms: form.bedrooms,
-      bathrooms: form.bathrooms,
-      area_sqft: form.areaSqft ? Number(form.areaSqft) : null,
-      address: form.address.trim(),
-      city: form.city.trim(),
-      latitude: form.latitude ? Number(form.latitude) : null,
-      longitude: form.longitude ? Number(form.longitude) : null,
-      images: form.images,
-      is_featured: form.isFeatured,
-      is_sold: false,
-    });
-
-    setSubmitting(false);
-
-    if (error) {
-      Alert.alert("Error", "Failed to create property. Please try again.");
-      console.error(error);
-      return;
-    }
-
-    setForm(INITIAL_FORM);
-    Alert.alert("Success! 🎉", "Property listed successfully.", [
-      { text: "OK", onPress: () => router.replace("/(root)/(tabs)") },
-    ]);
+    createProperty.mutate(
+      {
+        title: form.title.trim(),
+        description: form.description.trim(),
+        price: priceNum,
+        type: form.type,
+        bedrooms: form.bedrooms,
+        bathrooms: form.bathrooms,
+        area_sqft: form.areaSqft ? Number(form.areaSqft) : null,
+        address: form.address.trim(),
+        city: form.city.trim(),
+        latitude: form.latitude ? Number(form.latitude) : null,
+        longitude: form.longitude ? Number(form.longitude) : null,
+        images: form.images,
+        is_featured: form.isFeatured,
+        is_sold: false,
+      },
+      {
+        onSuccess: () => {
+          setForm(INITIAL_FORM);
+          Alert.alert("Success! 🎉", "Property listed successfully.", [
+            { text: "OK", onPress: () => router.replace("/(root)/(tabs)") },
+          ]);
+        },
+        onError: () => {
+          Alert.alert(
+            "Error",
+            "Failed to create property. Please check your connection and try again."
+          );
+        },
+      }
+    );
   };
 
-  // ─── UI Helpers ────────────────────────────────────────────
-  const Counter = ({
-    label,
-    value,
-    onChange,
-  }: {
-    label: string;
-    value: number;
-    onChange: (v: number) => void;
-  }) => (
-    <View className="flex-1">
-      <Text className={labelClass}>{label}</Text>
-      <View className="flex-row items-center bg-white border border-gray-200 rounded-2xl overflow-hidden">
-        <TouchableOpacity
-          onPress={() => onChange(Math.max(1, value - 1))}
-          className="w-11 h-11 items-center justify-center"
-        >
-          <Ionicons name="remove" size={18} color="#374151" />
-        </TouchableOpacity>
-        <Text className="flex-1 text-center text-gray-800 font-bold text-base">
-          {value}
-        </Text>
-        <TouchableOpacity
-          onPress={() => onChange(value + 1)}
-          className="w-11 h-11 items-center justify-center"
-        >
-          <Ionicons name="add" size={18} color="#374151" />
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
+  // Hiding the tab is not access control — this route is still reachable by
+  // deep link. RLS rejects the insert either way, but a non-admin should never
+  // see the form or be able to burn storage uploading images to it. The role
+  // check waits for the user query rather than treating "still loading" as
+  // "not an admin", which would bounce a real admin off their own screen.
+  if (isCheckingRole) {
+    return (
+      <SafeAreaView className="flex-1 bg-canvas items-center justify-center">
+        <ActivityIndicator size="large" color={colors.brand} />
+      </SafeAreaView>
+    );
+  }
 
-  const Toggle = ({
-    label,
-    value,
-    onChange,
-    description,
-  }: {
-    label: string;
-    value: boolean;
-    onChange: (v: boolean) => void;
-    description?: string;
-  }) => (
-    <TouchableOpacity
-      onPress={() => onChange(!value)}
-      className={`flex-row items-center justify-between p-4 rounded-2xl border ${
-        value ? "bg-blue-50 border-blue-200" : "bg-white border-gray-200"
-      }`}
-    >
-      <View className="flex-1 mr-3">
-        <Text
-          className={`font-semibold ${
-            value ? "text-blue-700" : "text-gray-700"
-          }`}
-        >
-          {label}
-        </Text>
-        {description && (
-          <Text className="text-xs text-gray-400 mt-0.5">{description}</Text>
-        )}
-      </View>
-      <View
-        className={`w-6 h-6 rounded-full border-2 items-center justify-center ${
-          value ? "bg-blue-600 border-blue-600" : "border-gray-300"
-        }`}
-      >
-        {value && <Ionicons name="checkmark" size={14} color="white" />}
-      </View>
-    </TouchableOpacity>
-  );
+  if (!currentUser?.is_admin) {
+    return <Redirect href="/(root)/(tabs)" />;
+  }
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
+    <SafeAreaView className="flex-1 bg-canvas">
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1"
       >
         {/* Header */}
         <View className="flex-row items-center px-5 pt-4 pb-3">
-          <Text className="text-2xl font-bold text-gray-900 flex-1">
+          <Text className="text-2xl font-bold text-content flex-1">
             Add Property
           </Text>
         </View>
@@ -325,7 +371,7 @@ export default function CreatePropertyScreen() {
           <View className={sectionClass}>
             <Text className={labelClass}>
               Photos{" "}
-              <Text className="text-gray-400 font-normal">(up to 6)</Text>
+              <Text className="text-content-muted font-normal">(up to 6)</Text>
             </Text>
 
             <View className="flex-row flex-wrap gap-3">
@@ -337,17 +383,17 @@ export default function CreatePropertyScreen() {
                     resizeMode="cover"
                   />
                   {index === 0 && (
-                    <View className="absolute top-1 left-1 bg-blue-600 px-1.5 py-0.5 rounded-full">
-                      <Text className="text-white text-[9px] font-bold">
+                    <View className="absolute top-1 left-1 bg-brand px-1.5 py-0.5 rounded-full">
+                      <Text className="text-brand-on text-[9px] font-bold">
                         COVER
                       </Text>
                     </View>
                   )}
                   <TouchableOpacity
                     onPress={() => handleRemoveImage(index)}
-                    className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 rounded-full items-center justify-center"
+                    className="absolute -top-2 -right-2 w-5 h-5 bg-danger rounded-full items-center justify-center"
                   >
-                    <Ionicons name="close" size={11} color="white" />
+                    <Ionicons name="close" size={11} color={colors.brandOn} />
                   </TouchableOpacity>
                 </View>
               ))}
@@ -356,18 +402,18 @@ export default function CreatePropertyScreen() {
                 <TouchableOpacity
                   onPress={handlePickImages}
                   disabled={uploadingImages}
-                  className="w-24 h-24 rounded-2xl bg-white border-2 border-dashed border-gray-300 items-center justify-center"
+                  className="w-24 h-24 rounded-2xl bg-surface border-2 border-dashed border-line items-center justify-center"
                 >
                   {uploadingImages ? (
-                    <ActivityIndicator size="small" color="#2563EB" />
+                    <ActivityIndicator size="small" color={colors.brand} />
                   ) : (
                     <>
                       <Ionicons
                         name="camera-outline"
                         size={22}
-                        color="#9CA3AF"
+                        color={colors.contentMuted}
                       />
-                      <Text className="text-gray-400 text-xs mt-1">Add</Text>
+                      <Text className="text-content-muted text-xs mt-1">Add</Text>
                     </>
                   )}
                 </TouchableOpacity>
@@ -381,7 +427,7 @@ export default function CreatePropertyScreen() {
             <TextInput
               className={inputClass}
               placeholder="e.g. Modern 3BHK in Bandra"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.contentMuted}
               value={form.title}
               onChangeText={(v) => updateForm({ title: v })}
             />
@@ -392,7 +438,7 @@ export default function CreatePropertyScreen() {
             <TextInput
               className={`${inputClass} h-24`}
               placeholder="Describe the property..."
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.contentMuted}
               value={form.description}
               onChangeText={(v) => updateForm({ description: v })}
               multiline
@@ -406,12 +452,12 @@ export default function CreatePropertyScreen() {
             <TextInput
               className={inputClass}
               placeholder="e.g. 5000000"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.contentMuted}
               value={form.price}
               onChangeText={(v) => updateForm({ price: v })}
               keyboardType="numeric"
             />
-            <Text className="text-xs text-gray-400 mt-1.5 ml-1">
+            <Text className="text-xs text-content-muted mt-1.5 ml-1">
               Valid range: ₹1 – ₹{MAX_PRICE.toLocaleString("en-IN")}
             </Text>
           </View>
@@ -426,13 +472,13 @@ export default function CreatePropertyScreen() {
                   onPress={() => updateForm({ type: t })}
                   className={`px-4 py-2 rounded-full border ${
                     form.type === t
-                      ? "bg-blue-600 border-blue-600"
-                      : "bg-white border-gray-200"
+                      ? "bg-brand border-brand"
+                      : "bg-surface border-line"
                   }`}
                 >
                   <Text
                     className={`text-sm font-semibold capitalize ${
-                      form.type === t ? "text-white" : "text-gray-600"
+                      form.type === t ? "text-brand-on" : "text-content-muted"
                     }`}
                   >
                     {t}
@@ -461,7 +507,7 @@ export default function CreatePropertyScreen() {
             <TextInput
               className={inputClass}
               placeholder="e.g. 1200"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.contentMuted}
               value={form.areaSqft}
               onChangeText={(v) => updateForm({ areaSqft: v })}
               keyboardType="numeric"
@@ -474,7 +520,7 @@ export default function CreatePropertyScreen() {
             <TextInput
               className={inputClass}
               placeholder="Street address"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.contentMuted}
               value={form.address}
               onChangeText={(v) => updateForm({ address: v })}
             />
@@ -485,7 +531,7 @@ export default function CreatePropertyScreen() {
             <TextInput
               className={inputClass}
               placeholder="e.g. Mumbai"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.contentMuted}
               value={form.city}
               onChangeText={(v) => updateForm({ city: v })}
             />
@@ -498,14 +544,14 @@ export default function CreatePropertyScreen() {
               <TouchableOpacity
                 onPress={handleDetectLocation}
                 disabled={detectingLocation}
-                className="flex-row items-center gap-1 bg-blue-50 px-3 py-1.5 rounded-full"
+                className="flex-row items-center gap-1 bg-brand-subtle px-3 py-1.5 rounded-full"
               >
                 {detectingLocation ? (
-                  <ActivityIndicator size="small" color="#2563EB" />
+                  <ActivityIndicator size="small" color={colors.brand} />
                 ) : (
-                  <Ionicons name="locate-outline" size={13} color="#2563EB" />
+                  <Ionicons name="locate-outline" size={13} color={colors.brand} />
                 )}
-                <Text className="text-blue-600 text-xs font-semibold">
+                <Text className="text-brand text-xs font-semibold">
                   {detectingLocation ? "Detecting..." : "Detect Location"}
                 </Text>
               </TouchableOpacity>
@@ -516,7 +562,7 @@ export default function CreatePropertyScreen() {
                 <TextInput
                   className={inputClass}
                   placeholder="Latitude"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.contentMuted}
                   value={form.latitude}
                   onChangeText={(v) => updateForm({ latitude: v })}
                   keyboardType="numeric"
@@ -526,7 +572,7 @@ export default function CreatePropertyScreen() {
                 <TextInput
                   className={inputClass}
                   placeholder="Longitude"
-                  placeholderTextColor="#9CA3AF"
+                  placeholderTextColor={colors.contentMuted}
                   value={form.longitude}
                   onChangeText={(v) => updateForm({ longitude: v })}
                   keyboardType="numeric"
@@ -549,9 +595,9 @@ export default function CreatePropertyScreen() {
           <TouchableOpacity
             onPress={handleSubmit}
             disabled={submitting || uploadingImages}
-            className="bg-blue-600 rounded-2xl py-4 items-center"
+            className="bg-brand rounded-2xl py-4 items-center"
             style={{
-              shadowColor: "#2563EB",
+              shadowColor: colors.brand,
               shadowOffset: { width: 0, height: 4 },
               shadowOpacity: 0.3,
               shadowRadius: 8,
@@ -560,9 +606,9 @@ export default function CreatePropertyScreen() {
             }}
           >
             {submitting ? (
-              <ActivityIndicator color="white" />
+              <ActivityIndicator color={colors.brandOn} />
             ) : (
-              <Text className="text-white font-bold text-base">
+              <Text className="text-brand-on font-bold text-base">
                 List Property
               </Text>
             )}

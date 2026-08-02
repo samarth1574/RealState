@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!--
+    Nestara app icon.
+
+    An "N" whose diagonal doubles as a roofline, sitting in a rounded tile.
+    Drawn as vectors so it stays crisp at every launcher density and can be
+    re-exported at any size from this one file.
+  -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" rx="228" fill="url(#tile)"/>
+
+  <!-- Roofline: apex centred over the wordmark's counter. -->
+  <path d="M 268 470 L 512 268 L 756 470"
+        fill="none"
+        stroke="#FFFFFF"
+        stroke-width="76"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        opacity="0.55"/>
+
+  <!-- N: two posts and the diagonal that ties them together. -->
+  <g fill="#FFFFFF">
+    <rect x="286" y="518" width="78" height="272" rx="39"/>
+    <rect x="660" y="518" width="78" height="272" rx="39"/>
+    <path d="M 325 518 L 699 790 L 699 692 L 325 420 Z" opacity="0"/>
+  </g>
+  <path d="M 325 549 L 699 759"
+        fill="none"
+        stroke="#FFFFFF"
+        stroke-width="78"
+        stroke-linecap="round"/>
+</svg>

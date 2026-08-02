@@ -1,7 +1,47 @@
-# React Native Full Course 2026 - Build Kribb (Full Stack App for IOS and Android)
-### https://youtu.be/WSppuT4A09Y
-<img width="960" height="540" alt="1" src="https://github.com/user-attachments/assets/f38d2b84-38a1-4d7e-964c-9225258de2ac" />
+# Nestara
 
+A property-listing app for iOS and Android. Expo + expo-router, Clerk for auth,
+Supabase (Postgres + RLS + Storage) for data, TanStack Query for the data layer.
+
+## Credits
+
+The initial scaffold came from JavaScript Mastery's *React Native Full Course
+2026* ([video](https://youtu.be/WSppuT4A09Y)), which built a version of this app
+under the name "Kribb". The database schema and the seed data below originate
+from that course.
+
+Everything in the list under **What changed** is work done on top of it.
+
+## What changed
+
+**Data layer** — replaced every `useEffect` + `useState` fetch with TanStack
+Query. Added a persisted cache (AsyncStorage) so public listings rehydrate warm
+on cold start, and cursor-style pagination via `useInfiniteQuery` in place of
+the original unbounded `select("*")`.
+
+**Correctness and memory** — the authenticated Supabase client was being
+constructed inside a hook called from every list row, producing one client
+(each with its own realtime client and fetch stack) per visible card; it is now
+a module singleton. Also stopped Supabase's dormant auth client from running a
+token-refresh interval that was never cleared, and replaced a base64 image
+upload path that held ~4× each image in memory.
+
+**Security** — found and documented two privilege-escalation paths in the RLS
+policies (any signed-in user could grant themselves `is_admin`, see
+[docs/AUTH.md](docs/AUTH.md) §8), stopped auth objects being written to device
+logs, added neutral error messages to prevent account enumeration, and made
+sign-out clear the query cache so the next user on a device can't rehydrate the
+previous one's data.
+
+**UI** — semantic colour tokens with full light/dark support and a persisted
+System / Light / Dark preference.
+
+## Docs
+
+- **[Authentication flow](docs/AUTH.md)** — Clerk → Supabase identity, route
+  guards, sign-out, and the RLS hardening this app requires. The policies in the
+  "Admin Flag" section below leave two privilege-escalation paths open; §8 of
+  that document has the fix.
 
 ## Get started
 

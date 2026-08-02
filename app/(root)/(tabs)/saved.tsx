@@ -1,70 +1,56 @@
-import { useSupabase } from "@/hooks/useSupabase";
-import { Property } from "@/types";
-import { useAuth } from "@clerk/expo";
+import { useTheme } from "@/lib/theme";
+import PropertyCard from "@/components/PropertyCard";
+import { useSavedList } from "@/hooks/queries/useSavedProperties";
+import { useRefetchOnFocus } from "@/hooks/useRefetchOnFocus";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  RefreshControl,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "@react-navigation/native";
-import PropertyCard from "@/components/PropertyCard";
-
-interface SavedProperty {
-  id: string;
-  property_id: string;
-  properties: Property;
-}
 
 export default function SavedScreen() {
-  const { userId } = useAuth();
-  const authSupabase = useSupabase();
+  const { colors } = useTheme();
   const router = useRouter();
+  const { data, isPending, isRefetching, isError, refetch } = useSavedList();
 
-  const [saved, setSaved] = useState<SavedProperty[]>([]);
-  const [loading, setLoading] = useState(true);
+  useRefetchOnFocus(refetch);
 
-  const fetchSaved = useCallback(async () => {
-    if (!userId) return;
-    setLoading(true);
-    const { data } = await authSupabase
-      .from("saved_properties")
-      .select("id, property_id, properties(*)")
-      .eq("user_clerk_id", userId)
-      .order("id", { ascending: false });
-
-    setSaved((data as unknown as SavedProperty[]) ?? []);
-    setLoading(false);
-  }, [userId]);
-
-  // Refresh every time the tab comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      fetchSaved();
-    }, [fetchSaved])
-  );
+  const saved = data ?? [];
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
+    <SafeAreaView className="flex-1 bg-canvas">
       {/* Header */}
       <View className="px-5 pt-4 pb-3">
-        <Text className="text-2xl font-bold text-gray-900">Saved</Text>
-        {!loading && (
-          <Text className="text-sm text-gray-400 mt-1">
-            {saved.length} {saved.length === 1 ? "property" : "properties"}{" "}
-            saved
+        <Text className="text-2xl font-bold text-content">Saved</Text>
+        {!isPending && !isError && (
+          <Text className="text-sm text-content-muted mt-1">
+            {saved.length} {saved.length === 1 ? "property" : "properties"} saved
           </Text>
         )}
       </View>
 
-      {loading ? (
+      {isPending ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#2563EB" />
+          <ActivityIndicator size="large" color={colors.brand} />
+        </View>
+      ) : isError ? (
+        <View className="flex-1 items-center justify-center px-8">
+          <Ionicons name="cloud-offline-outline" size={40} color={colors.contentFaint} />
+          <Text className="text-content-muted mt-4 text-center">
+            Couldn&apos;t load your saved properties.
+          </Text>
+          <TouchableOpacity
+            onPress={() => refetch()}
+            className="mt-5 bg-brand px-6 py-3 rounded-2xl"
+          >
+            <Text className="text-brand-on font-semibold">Try again</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <FlatList
@@ -72,31 +58,28 @@ export default function SavedScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={isRefetching} onRefresh={refetch} />
+          }
           renderItem={({ item }) => (
-            <PropertyCard
-              property={item.properties}
-              onUnsave={() =>
-                setSaved((prev) => prev.filter((s) => s.id !== item.id))
-              }
-              showSave
-            />
+            <PropertyCard property={item.properties} showSave />
           )}
           ListEmptyComponent={
             <View className="flex-1 items-center justify-center py-24">
-              <View className="w-20 h-20 bg-red-50 rounded-full items-center justify-center mb-4">
-                <Ionicons name="heart-outline" size={36} color="#EF4444" />
+              <View className="w-20 h-20 bg-danger-subtle rounded-full items-center justify-center mb-4">
+                <Ionicons name="heart-outline" size={36} color={colors.danger} />
               </View>
-              <Text className="text-gray-700 text-lg font-bold mb-1">
+              <Text className="text-content text-lg font-bold mb-1">
                 No saved properties
               </Text>
-              <Text className="text-gray-400 text-sm text-center px-8">
+              <Text className="text-content-muted text-sm text-center px-8">
                 Tap the heart icon on any property to save it here
               </Text>
               <TouchableOpacity
                 onPress={() => router.push("/(root)/(tabs)/search")}
-                className="mt-6 bg-blue-600 px-6 py-3 rounded-2xl"
+                className="mt-6 bg-brand px-6 py-3 rounded-2xl"
               >
-                <Text className="text-white font-semibold">
+                <Text className="text-brand-on font-semibold">
                   Browse Properties
                 </Text>
               </TouchableOpacity>

@@ -1,8 +1,10 @@
-import { useUserStore } from "@/store/userStore";
-import { NativeTabs, Icon, Label } from "expo-router/unstable-native-tabs";
+import { useIsAdmin } from "@/hooks/queries/useCurrentUser";
+import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 
 export default function TabsLayout() {
-  const isAdmin = useUserStore((state) => state.isAdmin);
+  // Session-scoped, so it resets on sign-out. RLS is what actually enforces
+  // admin writes — this only decides whether the tab is drawn.
+  const isAdmin = useIsAdmin();
 
   return (
     <NativeTabs>

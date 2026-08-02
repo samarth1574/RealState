@@ -1,3 +1,73 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Nestara colour tokens.
+ *
+ * Declared as space-separated RGB channels rather than hex so Tailwind's
+ * `<alpha-value>` slot works — that is what lets `bg-brand/10` produce a tinted
+ * background from the same token instead of needing a separate hardcoded shade.
+ *
+ * The dark values are not the light ones inverted. Saturated colour on a dark
+ * background reads as heavier than it does on white, so brand and accent step
+ * *lighter* (indigo-500 -> indigo-400) to hold contrast without glowing, and
+ * the greys compress toward the middle so surfaces stay distinguishable.
+ *
+ * Anything imperative — icon tints, spinners, shadows — reads the mirrored
+ * palette in lib/theme.ts. Keep the two in sync.
+ */
+
+@layer base {
+  :root {
+    --color-brand: 79 70 229; /* indigo-600 */
+    --color-brand-strong: 67 56 202; /* indigo-700, pressed states */
+    --color-brand-subtle: 238 242 255; /* indigo-50, chip + badge fills */
+    --color-brand-on: 255 255 255; /* text/icons on a brand fill */
+
+    --color-accent: 124 58 237; /* violet-600 */
+    --color-accent-subtle: 245 243 255; /* violet-50 */
+
+    --color-canvas: 248 250 252; /* slate-50, app background */
+    --color-surface: 255 255 255; /* cards, sheets, inputs */
+    --color-surface-sunken: 241 245 249; /* slate-100, wells inside a card */
+
+    --color-content: 15 23 42; /* slate-900, primary text */
+    --color-content-muted: 100 116 139; /* slate-500, secondary text */
+    --color-content-faint: 203 213 225; /* slate-300, placeholders, empty icons */
+
+    --color-line: 226 232 240; /* slate-200, borders + dividers */
+
+    --color-danger: 239 68 68; /* red-500 */
+    --color-danger-subtle: 254 242 242; /* red-50 */
+
+    --color-success: 22 163 74; /* green-600 */
+    --color-success-subtle: 240 253 244; /* green-50 */
+  }
+
+  .dark:root {
+    --color-brand: 129 140 248; /* indigo-400 */
+    --color-brand-strong: 165 180 252; /* indigo-300 */
+    --color-brand-subtle: 30 27 75; /* indigo-950 */
+    --color-brand-on: 15 23 42; /* slate-900 reads on a light indigo fill */
+
+    --color-accent: 167 139 250; /* violet-400 */
+    --color-accent-subtle: 46 16 101; /* violet-950 */
+
+    --color-canvas: 15 23 42; /* slate-900 */
+    --color-surface: 30 41 59; /* slate-800 */
+    --color-surface-sunken: 51 65 85; /* slate-700 */
+
+    --color-content: 248 250 252; /* slate-50 */
+    --color-content-muted: 148 163 184; /* slate-400 */
+    --color-content-faint: 100 116 139; /* slate-500 */
+
+    --color-line: 51 65 85; /* slate-700 */
+
+    --color-danger: 248 113 113; /* red-400 */
+    --color-danger-subtle: 69 10 10; /* red-950 */
+
+    --color-success: 74 222 128; /* green-400 */
+    --color-success-subtle: 5 46 22; /* green-950 */
+  }
+}
