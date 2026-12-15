@@ -57,7 +57,7 @@ export default function SearchScreen() {
       } found`;
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <SafeAreaView edges={["top"]} className="flex-1 bg-canvas">
       {/* Header */}
       <View className="px-5 pt-4 pb-3">
         <Text className="text-2xl font-bold text-content mb-4">
@@ -166,7 +166,7 @@ export default function SearchScreen() {
       <FlatList
         data={results.items}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
+        contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => <PropertyCard property={item} />}
         onEndReached={results.loadMore}

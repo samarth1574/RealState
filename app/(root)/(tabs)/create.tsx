@@ -339,7 +339,7 @@ export default function CreatePropertyScreen() {
   // "not an admin", which would bounce a real admin off their own screen.
   if (isCheckingRole) {
     return (
-      <SafeAreaView className="flex-1 bg-canvas items-center justify-center">
+      <SafeAreaView edges={["top"]} className="flex-1 bg-canvas items-center justify-center">
         <ActivityIndicator size="large" color={colors.brand} />
       </SafeAreaView>
     );
@@ -350,7 +350,7 @@ export default function CreatePropertyScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
+    <SafeAreaView edges={["top"]} className="flex-1 bg-canvas">
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1"
@@ -363,7 +363,7 @@ export default function CreatePropertyScreen() {
         </View>
 
         <ScrollView
-          contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
+          contentContainerStyle={{ padding: 20, paddingBottom: 32 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >

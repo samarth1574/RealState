@@ -103,7 +103,7 @@ export default function ProfileScreen() {
 
   if (!isLoaded || !user) {
     return (
-      <SafeAreaView className="flex-1 bg-canvas items-center justify-center">
+      <SafeAreaView edges={["top"]} className="flex-1 bg-canvas items-center justify-center">
         <ActivityIndicator size="large" color={colors.brand} />
       </SafeAreaView>
     );
@@ -112,10 +112,10 @@ export default function ProfileScreen() {
   return (
     <ScrollView
       className="flex-1 bg-canvas"
-      contentContainerStyle={{ paddingBottom: 120 }}
+      contentContainerStyle={{ paddingBottom: 32 }}
       showsVerticalScrollIndicator={false}
     >
-      <SafeAreaView>
+      <SafeAreaView edges={["top"]}>
         {/* Brand */}
         <View className="px-6 pt-4">
           <Wordmark size="sm" />
