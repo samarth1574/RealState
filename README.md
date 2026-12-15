@@ -1,6 +1,6 @@
 # Nestara
 
-A property-listing app for iOS and Android. Expo + expo-router, Clerk for auth,
+A property-listing app for iOS, Android and the web. Expo + expo-router, Clerk for auth,
 Supabase (Postgres + RLS + Storage) for data, TanStack Query for the data layer.
 
 **Data layer** — replaced every `useEffect` + `useState` fetch with TanStack
@@ -23,7 +23,15 @@ sign-out clear the query cache so the next user on a device can't rehydrate the
 previous one's data.
 
 **UI** — semantic colour tokens with full light/dark support and a persisted
-System / Light / Dark preference.
+System / Light / Dark preference. A themed bottom tab bar (Home, Search,
+Saved, Profile, plus Add Property for admins) that screens lay out above
+rather than scroll beneath.
+
+**Web** — runs in the browser from the same codebase. Native-only pieces have
+`.web.tsx` twins that Metro picks automatically: a modal photo viewer in place
+of `react-native-image-viewing`, a sandboxed iframe for the map in place of
+`react-native-webview`, and `lib/alert.ts`, which routes confirmations to the
+browser's dialogs because React Native's `Alert` is a no-op on web.
 
 ## Docs
 
@@ -40,18 +48,30 @@ System / Light / Dark preference.
    npm install
    ```
 
-2. Start the app
+2. Add your keys. Copy `.env.example` to `.env.local` (git-ignored) and fill in
+   the Clerk publishable key and the Supabase URL and anon/publishable key.
+   Optionally set `EXPO_PUBLIC_AGENT_WHATSAPP` for the Contact Agent button.
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+3. Start the app
 
    ```bash
    npx expo start -c
    ```
 
-In the output, you'll find options to open the app in a
+Press `w` to open it in the browser — no Xcode or Android Studio needed — or
+scan the QR code with [Expo Go](https://expo.dev/go) on a phone on the same
+Wi-Fi. You can also open it in a
 
 - [development build](https://docs.expo.dev/develop/development-builds/introduction/)
 - [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
 - [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+
+Type-check and lint with `npx tsc --noEmit` and `npm run lint`; CI runs both on
+every push and pull request.
 
 ## Supabase Queries
 
