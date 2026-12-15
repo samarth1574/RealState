@@ -39,7 +39,9 @@
           "locationWhenInUsePermission": "Allow Nestara to access your location to tag property coordinates."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-font",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
