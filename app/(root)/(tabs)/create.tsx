@@ -10,7 +10,6 @@ import { Redirect, useRouter } from "expo-router";
 import { memo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -20,6 +19,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Alert } from "@/lib/alert";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const TYPES = ["apartment", "house", "villa", "studio"] as const;

@@ -78,5 +78,15 @@ export default function RootLayout() {
 /** Keeps the status bar legible against whichever background is behind it. */
 function ThemedStatusBar() {
   const { isDark } = useTheme();
+
+  // On web the colour tokens are CSS variables switched by a `dark` class on
+  // <html> (`darkMode: "class"`), which NativeWind doesn't set there. Without
+  // this, a dark-mode OS gets dark prop colours (icons, tab bar) over light
+  // backgrounds.
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    document.documentElement.classList.toggle("dark", isDark);
+  }, [isDark]);
+
   return <StatusBar style={isDark ? "light" : "dark"} />;
 }

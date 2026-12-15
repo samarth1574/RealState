@@ -13,7 +13,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Dimensions,
   FlatList,
   Linking,
@@ -24,13 +23,17 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Alert } from "@/lib/alert";
 import { Image } from "expo-image";
-import ImageViewing from "react-native-image-viewing";
+import ImageViewing from "@/components/ImageViewer";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { WebView } from "react-native-webview";
+import { WebView } from "@/components/MapFrame";
 
 const { width } = Dimensions.get("window");
-const ADMIN_PHONE = "919999999999"; // replace with your WhatsApp number
+// Agent's WhatsApp number in international format, digits only (e.g. 9198XXXXXXXX).
+// Set in .env.local; when it is missing, the Contact button explains instead of
+// opening a chat with a number that doesn't exist.
+const AGENT_WHATSAPP = (process.env.EXPO_PUBLIC_AGENT_WHATSAPP ?? "").replace(/\D/g, "");
 
 export default function PropertyDetailScreen() {
   const { colors } = useTheme();
@@ -89,12 +92,18 @@ export default function PropertyDetailScreen() {
     ]);
   };
 
-  const handleContact = () => {
+  const handleContact = async () => {
+    if (!AGENT_WHATSAPP) {
+      Alert.alert("Contact unavailable", "This listing has no agent contact set up yet.");
+      return;
+    }
     const message = `Hi! I'm interested in the property: ${property?.title}`;
-    const url = `https://wa.me/${ADMIN_PHONE}?text=${encodeURIComponent(
-      message
-    )}`;
-    Linking.openURL(url);
+    const url = `https://wa.me/${AGENT_WHATSAPP}?text=${encodeURIComponent(message)}`;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert("Couldn't open WhatsApp", "Please try again, or contact the agent another way.");
+    }
   };
 
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
